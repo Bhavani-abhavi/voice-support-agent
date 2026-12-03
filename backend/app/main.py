@@ -85,6 +85,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if wait is not None:
             raise HTTPException(429, detail={"error": "rate_limited", "message": f"Too many requests. Try again in {wait:.0f}s.", "retry_after": wait}, headers={"Retry-After": str(int(wait) + 1)})
 
+    def daily_cap(group: str, n: int, message: str) -> None:
+        wait = services.limiter.check("site", f"daily_{group}", n, 86400)
+        if wait is not None:
+            raise HTTPException(429, detail={"error": "daily_limit", "message": message, "retry_after": wait}, headers={"Retry-After": str(int(wait) + 1)})
+
     def get_session(session_id: str):
         session = services.sessions.get(session_id)
         if not session:
@@ -111,7 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "demo_accounts": DEMO_ACCOUNTS,
             "sample_prompts": SAMPLE_PROMPTS,
             "voice_max_session_s": settings.voice_max_session_s,
-            "rate_limits": {"chat_per_min": settings.rate_limit_chat_per_min, "voice_sessions_per_10min": settings.rate_limit_voice_sessions_per_10min},
+            "rate_limits": {"chat_per_min": settings.rate_limit_chat_per_min, "voice_sessions_per_10min": settings.rate_limit_voice_sessions_per_10min,
+                            "daily_chat_turns": settings.daily_chat_turns, "daily_voice_sessions": settings.daily_voice_sessions},
         }
 
     # -- sessions -------------------------------------------------------------------
@@ -137,6 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/chat")
     async def chat(body: ChatIn, request: Request) -> StreamingResponse:
         limit(request, "chat", settings.rate_limit_chat_per_min, 60)
+        daily_cap("chat", settings.daily_chat_turns, "The live demo has reached today's chat limit (it keeps API costs in check). Please try again tomorrow.")
         if len(body.message) > settings.max_message_chars:
             raise HTTPException(413, detail={"error": "message_too_long", "message": f"Messages are limited to {settings.max_message_chars} characters."})
         session = get_session(body.session_id)
@@ -181,6 +188,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/voice/session")
     async def voice_session(body: VoiceSessionIn, request: Request) -> dict[str, Any]:
         limit(request, "voice_session", settings.rate_limit_voice_sessions_per_10min, 600)
+        daily_cap("voice", settings.daily_voice_sessions, "The voice demo has reached today's limit. Chat mode still works, or try voice again tomorrow.")
         session = get_session(body.session_id)
         try:
             return await services.voice.mint(session)

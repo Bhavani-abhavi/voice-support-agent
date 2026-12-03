@@ -90,3 +90,16 @@ def test_voice_tools_share_session_state(client):
 def test_unknown_session_is_404(client):
     r = client.post("/api/chat", json={"session_id": "nope", "message": "hi"})
     assert r.status_code == 404
+
+
+def test_daily_cap_returns_429_with_message():
+    from fastapi.testclient import TestClient
+    from app.config import Settings
+    from app.main import create_app
+    app = create_app(Settings(llm_provider="mock", openai_api_key="", daily_chat_turns=2))
+    with TestClient(app) as client:
+        sid = client.post("/api/sessions").json()["session_id"]
+        responses = [client.post("/api/chat", json={"session_id": sid, "message": "hi"}) for _ in range(3)]
+    assert [r.status_code for r in responses][:2] == [200, 200]
+    assert responses[2].status_code == 429
+    assert responses[2].json()["error"] == "daily_limit"
