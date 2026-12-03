@@ -223,6 +223,13 @@ select { width: 100%; padding: 7px 8px; border-radius: 8px; border: 1px solid va
   .hide-wide { display: inline-block; }
 }
 @media (max-width: 640px) {
+  /* minmax(0, 1fr): stop the top bar's content from widening the page past the screen */
+  .app, .app.with-sidebar, .app.with-drawer, .app.with-sidebar.with-drawer { grid-template-columns: minmax(0, 1fr); }
+  .topbar { gap: 8px; padding: 0 10px; min-width: 0; }
+  .prov { display: none; }
+  .seg button { padding: 5px 9px; white-space: nowrap; }
+  .top-right { gap: 6px; }
+  .btn-ghost { padding: 7px 10px; }
   .brand .sub, .btn-ghost { font-size: 0; }
   .btn-ghost::before { content: "📈"; font-size: 15px; }
   .messages { padding: 14px 12px 8px; }
