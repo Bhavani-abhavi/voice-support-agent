@@ -42,7 +42,7 @@ A fullstack customer-support AI agent for a fictional note-taking SaaS, **Orbit 
  └─ ratelimit.py            per-IP sliding windows for chat, voice sessions, voice events
 ```
 
-The modules map to the rubric's separation: **UI** (`frontend/`) · **orchestrator** (`agent/`) · **tools** (`tools/`) · **vector store** (`rag/`). Providers sit behind small interfaces (`llm/base.py`, `llm/embeddings.py`). Without an API key the app runs a deterministic **mock provider** and a hashing embedder, so the UI, tool chain, guardrails and all tests work offline.
+The code is split into four layers: **UI** (`frontend/`) · **orchestrator** (`agent/`) · **tools** (`tools/`) · **vector store** (`rag/`). Providers sit behind small interfaces (`llm/base.py`, `llm/embeddings.py`). Without an API key the app runs a deterministic **mock provider** and a hashing embedder, so the UI, tool chain, guardrails and all tests work offline.
 
 ### Agent loop
 
@@ -118,7 +118,7 @@ Every chat turn and every voice response produces a trace, streamed to the drawe
   * bounded exponential backoff, shown to the user as a "retrying" state;
   * after the last retry, a typed `error` event, a **history rollback** so *Retry* starts clean, and a Retry button.
 * **Tool failures:** per-tool timeout, one retry for transient errors, then a structured error the model must not paper over. The failure drill shows the agent escalating instead of inventing invoice data.
-* **Rate limiting:** per-IP sliding windows on chat (20/min), voice session minting (6 per 10 min) and voice events.
+* **Rate limiting:** per-IP sliding windows on chat (20/min), voice session minting (5 per 10 min) and voice events, plus site-wide daily caps (1,000 chat turns and 40 voice sessions) so the public demo's API cost stays bounded.
 * **Abuse and cost limits:**
   * 5-minute cap on voice sessions;
   * message length limit;
@@ -155,7 +155,7 @@ cd frontend && npm install && npm run dev            # http://localhost:5173 (pr
 
 Or build once and let FastAPI serve the UI: `cd frontend && npm run build`, then open http://localhost:8000.
 
-**Tests:** `cd backend && pytest`. 24 tests cover chunking, tier filtering, confidence gating, tool policies (identity, windows, limits, idempotency), retries, LLM failure rollback, rate limiting, the SSE event contract and shared chat/voice state. All of them run offline.
+**Tests:** `cd backend && pytest`. 27 tests cover chunking, tier filtering, confidence gating, tool policies (identity, windows, limits, idempotency), retries, LLM failure rollback, rate limiting and daily caps, the SSE event contract and shared chat/voice state. All of them run offline.
 
 ## Deploy (Render)
 
